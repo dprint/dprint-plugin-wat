@@ -114,6 +114,48 @@ fn should_return_none_for_formatted_range() {
 }
 
 #[test]
+fn should_widen_a_range_inside_a_char_to_its_boundaries() {
+  let text = "(module
+  (func   $a)
+  (export   \"é\" (func 0))
+)
+";
+  // the range ends inside the two-byte `é`
+  let inside_char = text.find('é').unwrap() + 1;
+  let result = format_text_range(
+    &PathBuf::from("./file.wat"),
+    text,
+    inside_char - 4..inside_char,
+    &default_config(),
+  )
+  .unwrap();
+  assert_eq!(
+    result.unwrap(),
+    "(module
+  (func   $a)
+  (export \"é\" (func 0))
+)
+"
+  );
+}
+
+#[test]
+fn should_clamp_a_range_past_the_end() {
+  let text = "(module
+  (func   $a)
+)
+";
+  let path = PathBuf::from("./file.wat");
+  let config = default_config();
+  let expected = format_text_range(&path, text, 0..text.len(), &config).unwrap();
+  assert!(expected.is_some());
+  assert_eq!(
+    format_text_range(&path, text, 0..text.len() + 10, &config).unwrap(),
+    expected
+  );
+}
+
+#[test]
 fn should_fail_on_parse_error_in_range() {
   let err = format_text_range(&PathBuf::from("./file.wat"), "(module (func)", 8..14, &default_config()).unwrap_err();
   assert_eq!(err.to_string(), "Syntax error at line 1, column 15: expected `)`");

@@ -21,8 +21,8 @@ pub enum FormatError {
     column: usize,
     message: String,
   },
-  /// The byte range to format did not fall on character boundaries.
-  #[error("The range {start}..{end} is not on character boundaries.")]
+  /// The byte range to format is too large to fit in the formatter's 32-bit offsets.
+  #[error("The range {start}..{end} is too large.")]
   InvalidRange { start: usize, end: usize },
 }
 
@@ -126,21 +126,20 @@ fn multi_line(value: MultiLine) -> wat_formatter::config::MultiLine {
   }
 }
 
+/// Clamps the range to the text and widens it to the nearest char boundaries, like the other plugins do.
 fn text_range(input_text: &str, range: Range<usize>) -> Result<TextRange, FormatError> {
-  let is_valid = range.start <= range.end
-    && input_text.is_char_boundary(range.start)
-    && input_text.is_char_boundary(range.end)
-    && u32::try_from(range.end).is_ok();
-  if !is_valid {
-    return Err(FormatError::InvalidRange {
-      start: range.start,
-      end: range.end,
-    });
+  let mut end = range.end.min(input_text.len());
+  let mut start = range.start.min(end);
+  while !input_text.is_char_boundary(start) {
+    start -= 1;
   }
-  Ok(TextRange::new(
-    TextSize::from(range.start as u32),
-    TextSize::from(range.end as u32),
-  ))
+  while !input_text.is_char_boundary(end) {
+    end += 1;
+  }
+  let (Ok(start), Ok(end)) = (u32::try_from(start), u32::try_from(end)) else {
+    return Err(FormatError::InvalidRange { start, end });
+  };
+  Ok(TextRange::new(TextSize::from(start), TextSize::from(end)))
 }
 
 /// The column the text after this text would start at, counting a tab as an indent.

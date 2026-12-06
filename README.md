@@ -55,7 +55,7 @@ Option values are camelCase versions of wat_formatter's (ex. `"multi-only"` is `
 
 A `;; fmt-ignore` comment keeps the module or module field after it as it is, and range formatting is supported. A file with a syntax error is reported as an error rather than formatted.
 
-For an overview of the config, see https://github.com/dprint/dprint-plugin-wat/blob/main/deployment/schema.json
+For an overview of the config, see https://dprint.dev/plugins/wat/config/
 
 ## JS Formatting API
 

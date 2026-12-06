@@ -63,7 +63,7 @@
     "lineWidth": {
       "description": "The width of a line the formatter will try to stay under. Note that this limit will be exceeded in some cases.",
       "default": 80,
-      "type": "number"
+      "type": "integer"
     },
     "useTabs": {
       "description": "Whether to indent with tabs instead of spaces.",
@@ -80,7 +80,7 @@
     "indentWidth": {
       "description": "The number of spaces for an indent. With tabs, this is the width of a tab when deciding where to wrap lines.",
       "default": 2,
-      "type": "number"
+      "type": "integer"
     },
     "newLineKind": {
       "description": "The kind of newline to use.",

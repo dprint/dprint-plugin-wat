@@ -1,9 +1,10 @@
 /**
- * This script checks for any wat_formatter updates and then
- * automatically publishes a new version of the plugin if so.
+ * Checks for a wat_formatter update. When there is one, it bumps the
+ * dependency and runs the checks, but doesn't commit anything. It's run
+ * locally by the daily maintenance automation, which does any fixing, the
+ * review, the PR and the release itself.
  */
 import { $, CargoToml, getLatestCrateVersion, semver } from "automation";
-import { aiFixWatFormatterUpdate } from "./ai_fix.ts";
 
 const crateName = "wat_formatter";
 // published from the same workspace as wat_formatter with the same version
@@ -31,64 +32,20 @@ for (const name of [crateName, ...companionCrateNames]) {
   cargoToml.replaceAll(`${name} = { version = "${currentVersion}"`, `${name} = { version = "${latestVersion}"`);
 }
 
-// Verify the update. A clean patch bump publishes exactly as before. A minor
-// bump always gets an AI review (wat_formatter may have added options
-// without breaking the build), and a patch bump that fails the checks gets an AI fix attempt.
+// fixing a failure, reviewing a minor bump for new options, and the commit,
+// PR and release are done by the maintenance automation that runs this script.
 $.logStep("Running checks (test + clippy + wasm build)...");
 const checks = await runChecks();
-
-if (!isPatchBump || !checks.passed) {
-  if (checks.passed) {
-    $.logStep("Minor wat_formatter update — running AI review for new/changed options...");
-  } else {
-    $.logStep(`${isPatchBump ? "Patch" : "Minor"} update failed the checks — running AI fix...`);
-  }
-  await aiFixWatFormatterUpdate({
-    isPatchBump,
-    fromVersion: currentVersion,
-    toVersion: latestVersion,
-    checksPassed: checks.passed,
-    // hand the failing output to the AI so it can go straight to fixing
-    // instead of re-running the checks just to rediscover the errors.
-    checkOutput: checks.output,
-  });
-
-  // the AI must leave the project in a passing state, otherwise fail the
-  // workflow (nothing gets published and the maintainer is notified).
-  $.logStep("Re-running checks after AI changes...");
-  await assertChecks();
+const summary = `Updated wat_formatter ${currentVersion} -> ${latestVersion} (${isPatchBump ? "patch" : "minor"}).`;
+if (!checks.passed) {
+  $.log(checks.output);
+  $.logError(`${summary} Checks failed.`);
+  Deno.exit(1);
 }
+$.log(`${summary} Checks passed.`);
 
-if (Deno.args.includes("--skip-publish")) {
-  Deno.exit(0);
-}
-
-$.logStep(`Committing wat_formatter version bump commit...`);
-await $`git add .`;
-const message = `${isPatchBump ? "fix" : "feat"}: update to wat_formatter ${latestVersion}`;
-await $`git commit -m ${message}`;
-
-$.logStep("Bumping version in Cargo.toml...");
-// reload from disk before bumping: the AI may have edited Cargo.toml, and the
-// in-memory copy loaded at startup is stale. Writing the stale copy here would
-// clobber those edits.
-const releaseCargoToml = new CargoToml(rootDirPath.join("Cargo.toml"));
-releaseCargoToml.bumpCargoTomlVersion(isPatchBump ? "patch" : "minor");
-
-// release
-const newVersion = releaseCargoToml.version();
-$.logStep(`Committing and publishing ${newVersion}...`);
-await $`git add .`;
-await $`git commit -m ${newVersion}`;
-await $`git push origin main`;
-await $`git tag ${newVersion}`;
-await $`git push origin ${newVersion}`;
-
-// the checks that must pass before publishing. clippy is included because
-// Codex runs it with warnings denied, so a clippy warning is as breaking as a
-// test failure, and the wasm release build is included because that is what
-// actually ships. `inheritPiped` + `captureCombined` streams the output to the
-// CI log live while also capturing it so a failure can be handed to the AI.
+// `inheritPiped` + `captureCombined` streams the output live while also
+// capturing it, so a failure can be printed again with the summary.
 async function runChecks(): Promise<{ passed: boolean; output: string }> {
   const results = [];
   for (const command of checkCommands()) {
@@ -107,14 +64,6 @@ function capture(command: ReturnType<typeof $>) {
     .stderr("inheritPiped")
     .captureCombined()
     .noThrow();
-}
-
-// same checks as `runChecks`, but throws on the first failure so the workflow
-// aborts before anything is committed, tagged, or published.
-async function assertChecks(): Promise<void> {
-  for (const command of checkCommands()) {
-    await command();
-  }
 }
 
 // a function (not a top-level const) so it is hoisted -- `runChecks` is called

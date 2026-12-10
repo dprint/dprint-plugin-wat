@@ -2,7 +2,7 @@ Wrapper plugin that formats WebAssembly Text Format code via [wat_formatter](htt
 
 Formats .wat files.
 
-## Install and Setup
+## Install and setup
 
 In your project's directory with a dprint.json file, run:
 

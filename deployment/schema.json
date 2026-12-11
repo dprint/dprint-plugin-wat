@@ -2,6 +2,21 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://plugins.dprint.dev/dprint/dprint-plugin-wat/0.0.0/schema.json",
   "type": "object",
+  "x-plugin": {
+    "displayName": "dprint-plugin-wat",
+    "description": "wat_formatter (WebAssembly Text Format) wrapper plugin.",
+    "keywords": [
+      "wat",
+      "wasm",
+      "webassembly",
+      "wat_formatter"
+    ],
+    "configKey": "wat",
+    "fileExtensions": [
+      "wat"
+    ],
+    "configExcludes": []
+  },
   "x-playground": {
     "input": [
       ";; a counter and a sum, exported to the host",
